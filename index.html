@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+<title>VIRA — Virtual Health Assistant</title>
+
+<!-- PWA / iOS -->
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#6C63FF">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="VIRA Health">
+<link rel="apple-touch-icon" href="icon-apple.png">
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --purple:#6C63FF;--purple-dark:#4B44CC;--bg:#0D1117;--bg2:#161B22;
+  --bg3:#1C2128;--border:#30363D;--text:#E6EDF3;--text2:#8B949E;
+  --green:#3FB950;--red:#f85149;--orange:#FFA657;--yellow:#F0C000;
+  --radius:14px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bot: env(safe-area-inset-bottom, 0px);
+}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:15px;overflow:hidden;-webkit-tap-highlight-color:transparent}
+
+/* ─── Install banner (iOS) ─── */
+#install-banner{display:none;position:fixed;bottom:calc(var(--safe-bot) + 8px);left:12px;right:12px;background:var(--bg2);border:1px solid var(--purple);border-radius:14px;padding:12px 14px;z-index:9998;align-items:center;gap:10px;box-shadow:0 4px 20px rgba(0,0,0,.5)}
+#install-banner .ib-icon{font-size:28px;flex-shrink:0}
+#install-banner .ib-text{flex:1;font-size:13px;line-height:1.4;color:var(--text)}
+#install-banner .ib-text strong{color:var(--purple)}
+#install-banner .ib-close{background:none;border:none;color:var(--text2);font-size:18px;cursor:pointer;padding:4px;flex-shrink:0}
+
+/* ─── Loading screen ─── */
+#loading-screen{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:9999;gap:20px;padding-top:var(--safe-top)}
+.logo-circle{width:90px;height:90px;border-radius:50%;background:linear-gradient(135deg,var(--purple) 0%,#00D4FF 100%);display:flex;align-items:center;justify-content:center}
+.logo-cross{color:#fff;font-size:38px;font-weight:900}
+#loading-screen h1{font-size:28px;font-weight:800;color:var(--text)}
+.spinner{width:36px;height:36px;border:3px solid var(--border);border-top-color:var(--purple);border-radius:50%;animation:spin 0.8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+#load-status{color:var(--text2);font-size:12px;text-align:center;max-width:260px;padding:0 20px}
+
+/* ─── App shell ─── */
+#app{display:none;flex-direction:column;height:100vh;padding-top:var(--safe-top)}
+
+/* Header */
+.header{background:var(--bg2);border-bottom:1px solid var(--border);padding:12px 16px;display:flex;align-items:center;gap:10px;flex-shrink:0}
+.header-logo{width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,var(--purple),#00D4FF);display:flex;align-items:center;justify-content:center;color:#fff;font-size:16px;font-weight:900;flex-shrink:0}
+.header-info h2{font-size:16px;font-weight:700;color:var(--text)}
+.header-info p{font-size:11px;color:var(--green)}
+.header-btn{margin-left:auto;background:none;border:1px solid var(--border);color:var(--text2);padding:6px 12px;border-radius:8px;font-size:12px;cursor:pointer}
+
+/* Chat area */
+#chat-area{flex:1;overflow-y:auto;padding:16px 12px;display:flex;flex-direction:column;gap:10px;-webkit-overflow-scrolling:touch}
+#chat-area::-webkit-scrollbar{display:none}
+
+/* Messages */
+.msg{display:flex;max-width:88%;animation:fadeIn 0.25s ease}
+@keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.msg.bot{align-self:flex-start}
+.msg.user{align-self:flex-end}
+.bubble{padding:10px 14px;border-radius:var(--radius);line-height:1.55;font-size:14px;word-break:break-word}
+.msg.bot .bubble{background:var(--bg2);border:1px solid var(--border);border-bottom-left-radius:4px;color:var(--text)}
+.msg.user .bubble{background:var(--purple);border-bottom-right-radius:4px;color:#fff}
+.msg.bot .bubble strong{color:var(--purple)}
+.msg.bot .bubble em{color:var(--text2);font-style:italic}
+.typing{display:flex;gap:5px;padding:12px 14px;align-items:center}
+.typing span{width:7px;height:7px;background:var(--text2);border-radius:50%;animation:bounce 1.2s infinite}
+.typing span:nth-child(2){animation-delay:.2s}
+.typing span:nth-child(3){animation-delay:.4s}
+@keyframes bounce{0%,60%,100%{transform:translateY(0)}30%{transform:translateY(-6px)}}
+
+/* Input */
+.input-bar{background:var(--bg2);border-top:1px solid var(--border);padding:10px 12px;padding-bottom:calc(10px + var(--safe-bot));display:flex;gap:8px;flex-shrink:0;align-items:flex-end}
+#user-input{flex:1;background:var(--bg3);border:1px solid var(--border);color:var(--text);padding:10px 14px;border-radius:22px;font-size:14px;outline:none;resize:none;max-height:100px;min-height:40px;line-height:1.4;font-family:inherit;-webkit-appearance:none}
+#user-input::placeholder{color:var(--text2)}
+#user-input:focus{border-color:var(--purple)}
+#send-btn{width:42px;height:42px;border-radius:50%;background:var(--purple);border:none;color:#fff;font-size:18px;cursor:pointer;flex-shrink:0;display:flex;align-items:center;justify-content:center}
+#send-btn:disabled{background:var(--border)}
+
+/* ─── Result Card ─── */
+.result-card{background:var(--bg2);border:1px solid var(--border);border-radius:16px;overflow:hidden;width:100%;max-width:520px;margin:4px 0}
+.rc-tier-banner{padding:9px 14px;font-size:13px;font-weight:700;display:flex;align-items:center;gap:8px}
+.rc-tier-banner.tier-emergency{background:#c62828;color:#fff;animation:pulse-em 1.4s ease-in-out infinite}
+.rc-tier-banner.tier-urgent{background:#e65100;color:#fff}
+.rc-tier-banner.tier-soon{background:#f9a825;color:#111}
+.rc-tier-banner.tier-routine{background:#2e7d32;color:#fff}
+@keyframes pulse-em{0%,100%{opacity:1}50%{opacity:.75}}
+.rc-header{padding:14px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px}
+.rc-icon{font-size:28px}
+.rc-specialist{font-size:16px;font-weight:700}
+.rc-dept{font-size:11px;color:var(--text2)}
+.rc-conf-pill{margin-left:auto;background:var(--bg3);border:1px solid var(--border);border-radius:20px;padding:4px 10px;font-size:12px;color:var(--text2)}
+.rc-section{padding:12px 14px;border-bottom:1px solid var(--border)}
+.rc-section:last-child{border-bottom:none}
+.rc-section h4{font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:var(--text2);margin-bottom:8px}
+.patient-chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{background:var(--bg3);border:1px solid var(--border);border-radius:20px;padding:4px 10px;font-size:12px;color:var(--text)}
+.chip span{color:var(--text2);margin-right:3px}
+.urgency-box{background:#1a0f0f;border-left:3px solid var(--red);padding:10px 12px;border-radius:6px;font-size:13px;line-height:1.5}
+.urgency-box.urgent{border-left-color:var(--orange);background:#1a120a}
+.urgency-box.soon{border-left-color:var(--yellow);background:#1a1600}
+.urgency-box.routine{border-left-color:var(--green);background:#0a1a0e}
+.decision-note{margin-top:8px;padding:8px 10px;background:rgba(108,99,255,.1);border-left:3px solid var(--purple);border-radius:4px;font-size:12px;color:var(--text2);line-height:1.5}
+.desc-text{font-size:13px;line-height:1.6;color:var(--text2)}
+.test-list{display:flex;flex-direction:column;gap:6px}
+.test-item{background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:8px 10px}
+.test-name{font-size:13px;font-weight:600;color:var(--text)}
+.test-type{font-size:11px;color:var(--purple);margin:2px 0}
+.test-purpose{font-size:11px;color:var(--text2)}
+.top3-list{display:flex;flex-direction:column;gap:6px}
+.top3-item label{font-size:12px;color:var(--text2);display:flex;justify-content:space-between;margin-bottom:3px}
+.top3-item label span{color:var(--text)}
+.bar-track{height:6px;background:var(--bg3);border-radius:3px;overflow:hidden}
+.bar-fill{height:100%;background:linear-gradient(90deg,var(--purple),#00D4FF);border-radius:3px;transition:width .6s ease}
+.rc-footer{padding:12px 14px;font-size:12px;color:var(--text2);line-height:1.5;text-align:center}
+.new-btn{display:inline-block;margin-top:8px;background:var(--purple);color:#fff;border:none;border-radius:8px;padding:8px 20px;font-size:13px;cursor:pointer;font-family:inherit}
+</style>
+</head>
+<body>
+
+<!-- iOS install banner -->
+<div id="install-banner">
+  <div class="ib-icon">📲</div>
+  <div class="ib-text">
+    <strong>Add VIRA to Home Screen</strong><br>
+    Tap <strong>Share</strong> ↑ then <strong>"Add to Home Screen"</strong> to install offline.
+  </div>
+  <button class="ib-close" onclick="dismissBanner()">✕</button>
+</div>
+
+<!-- Loading screen -->
+<div id="loading-screen">
+  <div class="logo-circle"><div class="logo-cross">✚</div></div>
+  <h1>VIRA</h1>
+  <p style="color:#8B949E;font-size:13px">Virtual Health Assistant</p>
+  <div class="spinner"></div>
+  <p id="load-status">Loading AI model…</p>
+</div>
+
+<!-- Main app -->
+<div id="app">
+  <div class="header">
+    <div class="header-logo">✚</div>
+    <div class="header-info">
+      <h2>VIRA Health</h2>
+      <p>● AI Assistant Active</p>
+    </div>
+    <button class="header-btn" onclick="startNew()">New</button>
+  </div>
+  <div id="chat-area"></div>
+  <div class="input-bar">
+    <textarea id="user-input" rows="1" placeholder="Type your message…" oninput="autoResize(this)" onkeydown="handleKey(event)"></textarea>
+    <button id="send-btn" onclick="sendMessage()">&#9658;</button>
+  </div>
+</div>
+
+<script>
+// ── Stop words ──────────────────────────────────────────────────────────────
+const KEEP=new Set(["no","not","never","without","severe","mild","moderate","chronic","acute","sudden","persistent","recurrent","worse","better","left","right","upper","lower","both","very"]);
+const STOP=new Set(["i","me","my","myself","we","our","ours","ourselves","you","your","yours","yourself","yourselves","he","him","his","himself","she","her","hers","herself","it","its","itself","they","them","their","theirs","themselves","what","which","who","whom","this","that","these","those","am","is","are","was","were","be","been","being","have","has","had","having","do","does","did","doing","a","an","the","and","but","if","or","because","as","until","while","of","at","by","for","with","about","against","between","into","through","during","before","after","above","below","to","from","up","down","in","out","on","off","over","under","again","further","then","once","here","there","when","where","why","how","all","any","each","few","more","most","other","some","such","only","own","same","than","too","s","t","can","will","just","don","should","now","d","ll","m","o","re","ve","y","ain","aren","couldn","didn","doesn","hadn","hasn","haven","isn","ma","mightn","mustn","needn","shan","shouldn","wasn","weren","won","wouldn"]);
+const FILTERED_STOP=new Set([...STOP].filter(w=>!KEEP.has(w)));
+
+// ── Lemmatizer ───────────────────────────────────────────────────────────────
+function lemmatize(w){
+  if(w.length<=3)return w;
+  const irr={feet:"foot",teeth:"tooth",mice:"mouse",geese:"goose",men:"man",women:"woman",children:"child",bled:"bleed",swollen:"swell",broken:"break",fallen:"fall",given:"give",taken:"take",eaten:"eat",seen:"see",gone:"go"};
+  if(irr[w])return irr[w];
+  if(w.endsWith("ies")&&w.length>4)return w.slice(0,-3)+"y";
+  if(w.endsWith("ves")&&w.length>4)return w.slice(0,-3)+"fe";
+  if(w.endsWith("sses")&&w.length>5)return w.slice(0,-2);
+  if(w.endsWith("xes")||w.endsWith("zes")||w.endsWith("ches")||w.endsWith("shes"))return w.slice(0,-2);
+  if(w.endsWith("s")&&!w.endsWith("ss")&&!w.endsWith("us")&&w.length>4)return w.slice(0,-1);
+  if(w.endsWith("ing")&&w.length>6){let s=w.slice(0,-3);if(s.length>=2&&s[s.length-1]===s[s.length-2])s=s.slice(0,-1);if(s.length>=2)return s;}
+  if(w.endsWith("ed")&&w.length>5){let s=w.slice(0,-2);if(s.length>=2&&s[s.length-1]===s[s.length-2])s=s.slice(0,-1);if(s.length>=3)return s;}
+  if(w.endsWith("er")&&w.length>5)return w.slice(0,-2);
+  return w;
+}
+function preprocess(t){
+  t=t.toLowerCase().replace(/[^a-z\s']/g," ").replace(/\s+/g," ").trim();
+  return t.split(/\s+/).filter(w=>w.length>1&&!FILTERED_STOP.has(w)).map(lemmatize).join(" ");
+}
+
+// ── TF-IDF + LinearSVC ────────────────────────────────────────────────────────
+let MODEL=null;
+function loadModel(){
+  return new Promise((res,rej)=>{
+    document.getElementById("load-status").textContent="Loading AI model (4 MB)…";
+    const xhr=new XMLHttpRequest();
+    xhr.open("GET","model_data.json",true);
+    xhr.onprogress=e=>{if(e.lengthComputable)document.getElementById("load-status").textContent=`Loading AI model… ${Math.round(e.loaded/e.total*100)}%`;};
+    xhr.onload=()=>{
+      if(xhr.status===200||xhr.status===0){
+        document.getElementById("load-status").textContent="Initialising…";
+        setTimeout(()=>{MODEL=JSON.parse(xhr.responseText);res();},30);
+      }else rej("HTTP "+xhr.status);
+    };
+    xhr.onerror=()=>rej("Network error");
+    xhr.send();
+  });
+}
+function wordNgrams(tokens,min,max){const o=[];for(let n=min;n<=max;n++)for(let i=0;i<=tokens.length-n;i++)o.push(tokens.slice(i,i+n).join(" "));return o;}
+function charWbNgrams(tokens,min,max){const o=[];for(const t of tokens){const p=" "+t+" ";for(let n=min;n<=max;n++)for(let i=0;i<=p.length-n;i++)o.push(p.slice(i,i+n));}return o;}
+function tfidfVec(ngrams,vocab,idf,size){
+  const tf=new Float32Array(size);
+  for(const g of ngrams){const idx=vocab[g];if(idx!==undefined)tf[idx]++;}
+  let norm=0;
+  for(let i=0;i<size;i++){if(tf[i]>0){tf[i]=(1+Math.log(tf[i]))*idf[i];norm+=tf[i]*tf[i];}}
+  if(norm>0){const inv=1/Math.sqrt(norm);for(let i=0;i<size;i++)tf[i]*=inv;}
+  return tf;
+}
+function classify(text){
+  const proc=preprocess(text);
+  const tokens=proc.split(/\s+/).filter(Boolean);
+  const wNg=wordNgrams(tokens,MODEL.word_ngram_min,MODEL.word_ngram_max);
+  const cNg=charWbNgrams(tokens,MODEL.char_ngram_min,MODEL.char_ngram_max);
+  const wV=tfidfVec(wNg,MODEL.word_vocab,MODEL.word_idf,MODEL.n_word_features);
+  const cV=tfidfVec(cNg,MODEL.char_vocab,MODEL.char_idf,MODEL.n_char_features);
+  const nC=MODEL.labels.length,nW=MODEL.n_word_features,nCh=MODEL.n_char_features;
+  const scores=MODEL.labels.map((_,c)=>{
+    let s=MODEL.intercept[c];const row=MODEL.coef[c];
+    for(let j=0;j<nW;j++)if(wV[j])s+=row[j]*wV[j];
+    for(let j=0;j<nCh;j++)if(cV[j])s+=row[nW+j]*cV[j];
+    return s;
+  });
+  const mx=Math.max(...scores);
+  const exp=scores.map(s=>Math.exp(s-mx));
+  const sum=exp.reduce((a,b)=>a+b,0);
+  const probs=exp.map(e=>e/sum);
+  return MODEL.labels.map((l,i)=>({label:l,prob:probs[i]})).sort((a,b)=>b.prob-a.prob);
+}
+
+// ── Specialist data ───────────────────────────────────────────────────────────
+const SP={
+"Cardiology":{icon:"🫀",color:"#e53935",full_name:"Cardiologist",department:"Cardiology / Heart Unit",description:"A Cardiologist specialises in diagnosing and treating diseases of the heart and blood vessels. Based on your symptoms, you are being referred to the Heart Unit for a thorough cardiac evaluation.",urgency:"Please seek evaluation within 24–48 hours. If you experience severe chest pain, call emergency services immediately."},
+"Endocrinology":{icon:"⚗️",color:"#fb8c00",full_name:"Endocrinologist",department:"Endocrinology & Metabolic Diseases Unit",description:"An Endocrinologist specialises in hormonal and metabolic conditions including diabetes, thyroid disease, and adrenal disorders.",urgency:"Please schedule an appointment within 1–2 weeks."},
+"Gastroenterology":{icon:"🫁",color:"#43a047",full_name:"Gastroenterologist",department:"Gastroenterology & Hepatology Unit",description:"A Gastroenterologist specialises in diseases of the digestive system including the stomach, intestines, liver, and pancreas.",urgency:"Seek evaluation within 1–2 weeks. If vomiting blood or passing black/tarry stools, go to Emergency immediately."},
+"Neurology":{icon:"🧠",color:"#8e24aa",full_name:"Neurologist",department:"Neurology & Brain Sciences Unit",description:"A Neurologist specialises in disorders of the brain, spinal cord, nerves, and muscles.",urgency:"Sudden weakness, speech loss, or facial drooping requires immediate emergency care (possible stroke)."},
+"Respiratory Medicine":{icon:"🫧",color:"#1e88e5",full_name:"Pulmonologist / Respiratory Physician",department:"Respiratory Medicine & Chest Unit",description:"A Respiratory Physician specialises in lung and airway conditions such as asthma, COPD, pneumonia, and sleep disorders.",urgency:"If you are severely breathless at rest or coughing blood, go to Emergency immediately."},
+"Orthopaedics":{icon:"🦴",color:"#6d4c41",full_name:"Orthopaedic Surgeon",department:"Orthopaedics & Trauma Unit",description:"An Orthopaedic Surgeon specialises in conditions affecting bones, joints, muscles, ligaments, and tendons.",urgency:"For severe limb deformity, inability to bear weight, or major trauma, go to Emergency immediately."},
+"Dermatology":{icon:"🩹",color:"#e91e63",full_name:"Dermatologist",department:"Dermatology & Skin Care Unit",description:"A Dermatologist specialises in conditions of the skin, hair, and nails.",urgency:"If you have a rapidly spreading rash with fever or difficulty breathing, seek emergency care immediately."},
+"Gynaecology":{icon:"🌸",color:"#d81b60",full_name:"Gynaecologist",department:"Obstetrics & Gynaecology Unit",description:"A Gynaecologist specialises in female reproductive health.",urgency:"Severe pelvic pain, heavy bleeding, or suspected ectopic pregnancy requires emergency care."},
+"Ophthalmology":{icon:"👁️",color:"#00acc1",full_name:"Ophthalmologist",department:"Ophthalmology & Eye Care Unit",description:"An Ophthalmologist specialises in eye diseases and vision disorders.",urgency:"Sudden vision loss, severe eye pain, or chemical eye injury are ophthalmological emergencies — seek care immediately."},
+"Urology":{icon:"💧",color:"#3949ab",full_name:"Urologist",department:"Urology & Renal Unit",description:"A Urologist specialises in urinary tract and male reproductive conditions.",urgency:"Inability to pass urine, severe flank pain, or blood in urine with fever require urgent care."},
+"Paediatrics":{icon:"🧒",color:"#7cb342",full_name:"Paediatrician",department:"Paediatrics & Child Health Unit",description:"A Paediatrician specialises in the health and development of infants, children, and adolescents.",urgency:"A child with high fever, difficulty breathing, rash with fever, or altered consciousness needs emergency assessment."},
+"General Surgery":{icon:"🔬",color:"#00897b",full_name:"General Surgeon",department:"General Surgery & Surgical Oncology Unit",description:"A General Surgeon specialises in abdominal, breast, thyroid, and soft tissue surgical conditions.",urgency:"Sudden severe abdominal pain, a rigid abdomen, or heavy rectal bleeding require immediate emergency attention."}
+};
+const TESTS={
+"Cardiology":[["12-Lead ECG","Cardiac","Records heart electrical activity"],["Full Blood Count (FBC)","Blood Test","Checks for anaemia and infection"],["Troponin I / T","Blood Test","Detects heart muscle damage"],["Lipid Profile","Blood Test","Measures LDL, HDL, triglycerides"],["Echocardiogram","Imaging","Ultrasound of heart structure"]],
+"Neurology":[["MRI Brain & Spine","Imaging","Detailed brain and spinal cord imaging"],["CT Head (Urgent)","Imaging","Fast imaging for stroke, bleed, or trauma"],["EEG","Neurophysiology","Brain electrical activity for seizures"],["Nerve Conduction Studies","Neurophysiology","Measures nerve signal speed"],["Vitamin B12 & Folate","Blood Test","Deficiency causes neuropathy"]],
+"Gastroenterology":[["Full Blood Count (FBC)","Blood Test","Detects anaemia from GI blood loss"],["Liver Function Tests","Blood Test","Assesses liver health"],["Stool Occult Blood Test","Stool Test","Detects hidden blood in stool"],["Abdominal Ultrasound","Imaging","Visualises liver, gallbladder, pancreas"],["Endoscopy (OGD)","Procedure","Camera view of oesophagus and stomach"]],
+"Respiratory Medicine":[["Spirometry","Pulmonary Function","Measures lung capacity and airflow"],["Chest X-Ray","Imaging","First-line chest imaging"],["HRCT Chest","Imaging","Detailed lung imaging"],["Sputum Culture","Microbiology","Identifies respiratory pathogens"],["ABG","Blood Test","Measures oxygen and CO2 levels"]],
+"Endocrinology":[["Fasting Blood Glucose","Blood Test","Screens for diabetes"],["HbA1c","Blood Test","Average blood sugar over 3 months"],["Thyroid Function Tests","Blood Test","Evaluates thyroid gland activity"],["Full Hormone Panel","Blood Test","Assesses cortisol, FSH, LH, oestrogen"],["Thyroid Ultrasound","Imaging","Visualises thyroid nodules"]],
+"Orthopaedics":[["X-Ray of Affected Joint","Imaging","First-line imaging for fractures"],["MRI of Affected Area","Imaging","Soft tissue imaging for ligaments"],["Full Blood Count + CRP","Blood Test","Rules out infection or arthritis"],["Uric Acid Level","Blood Test","Elevated in gout"],["DEXA Bone Density Scan","Imaging","Diagnoses osteoporosis"]],
+"Dermatology":[["Skin Biopsy","Procedure","Tissue sampling for skin lesions"],["Dermoscopy","Clinical Examination","Magnified examination of lesions"],["Patch Test","Allergy Test","Identifies contact allergens"],["Total IgE Panel","Blood Test","Assesses allergic tendency"],["KOH Scraping","Microbiology","Confirms fungal infections"]],
+"Gynaecology":[["Pelvic Ultrasound","Imaging","Visualises uterus and ovaries"],["Full Blood Count (FBC)","Blood Test","Assesses for anaemia"],["Beta-hCG (Pregnancy Test)","Blood Test","Confirms or excludes pregnancy"],["CA-125 Tumour Marker","Blood Test","Elevated in ovarian pathology"],["Hormone Panel","Blood Test","Evaluates menstrual irregularity"]],
+"Ophthalmology":[["Visual Acuity Test","Clinical Examination","Quantifies central vision clarity"],["Slit-Lamp Examination","Clinical Examination","Microscopic eye examination"],["Intraocular Pressure","Clinical Examination","Measures eye pressure"],["Fundoscopy","Clinical Examination","Examines retina and optic nerve"],["OCT","Imaging","Cross-sectional retinal imaging"]],
+"Urology":[["Urinalysis & Microscopy","Urine Test","Detects blood, infection, protein"],["Renal & Bladder Ultrasound","Imaging","Visualises kidneys and bladder"],["PSA","Blood Test","Screens for prostate issues"],["CT KUB","Imaging","Detects urinary tract stones"],["Cystoscopy","Procedure","Camera examination of bladder"]],
+"Paediatrics":[["Full Blood Count + Film","Blood Test","Screens for infection and blood disorders"],["Blood Culture","Microbiology","Identifies bloodstream infection"],["Chest X-Ray","Imaging","Assesses for pneumonia"],["CRP & ESR","Blood Test","Inflammatory markers"],["Developmental Assessment","Clinical Assessment","Evaluates growth and milestones"]],
+"General Surgery":[["Full Blood Count + Clotting","Blood Test","Pre-operative baseline assessment"],["Abdominal Ultrasound","Imaging","First-line abdominal imaging"],["CT Abdomen & Pelvis","Imaging","Detailed imaging for surgical planning"],["CEA / CA 19-9","Blood Test","Tumour markers for GI cancers"],["Fine-Needle Aspiration","Procedure","Tissue sampling of suspicious masses"]]
+};
+const SQA={
+"Cardiology":{p:"Two quick questions:<br>1️⃣ Does pain spread to your <strong>arm, neck, jaw, or back</strong>?<br>2️⃣ Do you feel <strong>short of breath, dizzy, or break into a sweat</strong>?",f:["yes","spread","arm","jaw","neck","dizzy","sweat","breathless","radiating"]},
+"Neurology":{p:"Two quick questions:<br>1️⃣ Have you had <strong>sudden weakness, numbness, or facial drooping</strong>?<br>2️⃣ Have you experienced <strong>confusion, speech difficulty, or loss of consciousness</strong>?",f:["yes","sudden","weakness","droop","numb","confusion","speech","unconscious","collapsed"]},
+"Gastroenterology":{p:"Two quick questions:<br>1️⃣ Have you noticed <strong>blood in your stool or vomit</strong>, or black/tarry stools?<br>2️⃣ Have you had <strong>significant unintentional weight loss</strong>?",f:["blood","yes","black","tarry","weight loss","vomit"]},
+"Respiratory Medicine":{p:"Two quick questions:<br>1️⃣ Are you <strong>short of breath at rest or when lying down</strong>?<br>2️⃣ Have you <strong>coughed up blood</strong> or noticed a bluish tinge to your lips?",f:["yes","rest","lying","blood","blue","bluish","haemoptysis"]},
+"Endocrinology":{p:"Two quick questions:<br>1️⃣ Are you experiencing <strong>extreme thirst, frequent urination, or sudden weight changes</strong>?<br>2️⃣ Do you have <strong>unexplained fatigue, heat/cold intolerance, or significant hair changes</strong>?",f:["extreme thirst","very thirsty","frequent urination","sudden weight","yes"]},
+"Orthopaedics":{p:"Two quick questions:<br>1️⃣ Did this start from a <strong>sudden injury, fall, or accident</strong>?<br>2️⃣ Are you <strong>unable to bear weight</strong> or move the affected limb?",f:["yes","fall","accident","trauma","cannot","can't","unable","deformity","snapped"]},
+"Dermatology":{p:"Two quick questions:<br>1️⃣ Is the rash or lesion <strong>spreading rapidly</strong> or accompanied by <strong>fever</strong>?<br>2️⃣ Have you noticed a mole <strong>changing in size, shape, or colour</strong>?",f:["yes","spreading","fever","changing","grew","changed colour","bleeding","bigger"]},
+"Gynaecology":{p:"Two quick questions:<br>1️⃣ Are you experiencing <strong>heavy or unusual vaginal bleeding</strong>?<br>2️⃣ Do you have <strong>severe pelvic pain</strong>, or could you be pregnant?",f:["heavy","severe","pregnant","yes","missed period","ectopic","clots","soaking"]},
+"Ophthalmology":{p:"Two quick questions:<br>1️⃣ Have you experienced <strong>sudden vision loss or flashing lights</strong>?<br>2️⃣ Do you have <strong>severe eye pain</strong>, or was there an injury to the eye?",f:["yes","sudden","loss","flash","pain","chemical","injury","trauma","curtain"]},
+"Urology":{p:"Two quick questions:<br>1️⃣ Have you seen <strong>blood in your urine</strong> or do you have severe flank pain?<br>2️⃣ Are you <strong>completely unable to pass urine</strong>?",f:["blood","yes","severe pain","unable","cannot","can't","blocked","haematuria"]},
+"Paediatrics":{p:"Two quick questions:<br>1️⃣ Does the child have a <strong>high fever (above 38.5°C)</strong> or difficulty breathing?<br>2️⃣ Is the child <strong>unusually drowsy, difficult to wake, or refusing to eat</strong>?",f:["yes","high fever","difficulty","breathing","drowsy","not waking","refusing","lethargic"]},
+"General Surgery":{p:"Two quick questions:<br>1️⃣ Is the pain <strong>sudden, severe, or causing a rigid abdomen</strong>?<br>2️⃣ Have you <strong>vomited blood</strong> or noticed a lump that has recently changed?",f:["yes","sudden","severe","rigid","board","blood","lump","changed","grew"]}
+};
+
+// ── Urgency ───────────────────────────────────────────────────────────────────
+function toDays(t){if(!t)return 7;const m=t.toLowerCase().match(/(\d+)\s*(hour|day|week|month|year)/);if(!m)return 7;return parseInt(m[1])*({hour:1/24,day:1,week:7,month:30,year:365}[m[2]]||1);}
+function urgency(conv){const s=parseInt(conv.sev)||0,d=toDays(conv.dur),rf=conv.rf;if(s>=8||rf)return"EMERGENCY";if(s>=6||d<=1)return"URGENT";if(s>=4||d<=7)return"SOON";return"ROUTINE";}
+function decNote(conv,tier){
+  const parts=[],s=parseInt(conv.sev)||0,d=toDays(conv.dur);
+  if(conv.rf&&conv.qa)parts.push("Your answers contain high-risk indicators.");
+  if(s>=8)parts.push(`Severity <strong>${s}/10</strong> — very high.`);
+  else if(s>=6)parts.push(`Severity <strong>${s}/10</strong> — warrants prompt attention.`);
+  else if(s>=4)parts.push(`Severity <strong>${s}/10</strong> — moderate level.`);
+  if(d<=1)parts.push("Symptoms are <strong>very recent (under 24 hours)</strong> — acute onset.");
+  else if(d<=7)parts.push(`Duration of <strong>${conv.dur}</strong> suggests a developing condition.`);
+  else if(d>90)parts.push(`Duration of <strong>${conv.dur}</strong> suggests a chronic condition.`);
+  if(!parts.length)return"";
+  const lbl={EMERGENCY:"🚨 Emergency",URGENT:"⚠️ Urgent",SOON:"📋 See soon",ROUTINE:"✅ Routine"}[tier];
+  return`<strong>Why ${lbl}?</strong> `+parts.join(" ");
+}
+const UTXT={EMERGENCY:"🚨 <strong>EMERGENCY:</strong> Based on your answers, your symptoms may be life-threatening. Please go to the nearest <strong>Emergency Department immediately</strong>, or call emergency services now.",URGENT:"⚠️ <strong>URGENT:</strong> Your symptoms require medical evaluation <strong>within the next 24 hours</strong>. Please contact your doctor or visit an urgent care centre today.",SOON:"📋 Please arrange a specialist consultation <strong>within 1–2 weeks</strong>. If symptoms worsen, seek earlier care.",ROUTINE:null};
+
+// ── Conversation ──────────────────────────────────────────────────────────────
+let C=nc();
+function nc(){return{st:"greeting",name:"",age:"",sym:"",dur:"",sev:"",qa:"",rf:false,prelim:null};}
+function handle(msg){
+  if(C.st==="greeting"){C.st="info";return B("Hello! 👋 I am <strong>VIRA</strong> — your Virtual Health Assistant, designed to help guide you to the right specialist.<br><br>May I know your <strong>name</strong> and <strong>age</strong>? (e.g. <em>Sarah, 34</em>)");}
+  if(C.st==="info"){const p=msg.replace(";",",").split(",").map(x=>x.trim());C.name=p[0]?p[0].replace(/\b\w/g,c=>c.toUpperCase()):"Patient";const n=msg.match(/\d+/);C.age=n?n[0]:"";C.st="sym";return B(`Thank you, <strong>${C.name}</strong>! 🌟<br><br>Please describe your <strong>symptoms</strong> in as much detail as possible. For example: <em>"I have chest pain that spreads to my arm and I feel short of breath."</em>`);}
+  if(C.st==="sym"){if(msg.length<5)return B("Please describe your symptoms in a bit more detail. 🩺");C.sym=msg;C.st="fu";return B("A couple of quick follow-up questions:<br>1️⃣ <strong>How long</strong> have you had these symptoms? (e.g. <em>2 days</em>, <em>3 weeks</em>)<br>2️⃣ On a scale of <strong>1–10</strong>, how severe are your symptoms?");}
+  if(C.st==="fu"){
+    const dm=msg.match(/(\d+\s*(?:hour|hours|day|days|week|weeks|month|months|year|years))/i);
+    C.dur=dm?dm[1]:msg.split(".")[0].slice(0,40);
+    const sm=msg.match(/\b(10|[1-9])\b/);C.sev=sm?sm[1]:"0";
+    try{const r=classify(C.sym);C.prelim=r[0].label;}catch(e){C.prelim=null;}
+    if(C.prelim&&SQA[C.prelim]){C.st="qa";return B(`Got it — <strong>${C.prelim}</strong> looks like the likely area. A few more questions:<br><br>${SQA[C.prelim].p}`);}
+    C.st="res";return genResult();
+  }
+  if(C.st==="qa"){C.qa=msg;const q=SQA[C.prelim];if(q)C.rf=q.f.some(f=>msg.toLowerCase().includes(f));C.st="res";return genResult();}
+  if(C.st==="res"||C.st==="done"){if(/yes|new|again|restart/i.test(msg)){C=nc();C.st="info";return B("Hello again! 👋 May I know your <strong>name</strong> and <strong>age</strong>?");}return B("I hope the recommendation was helpful! 😊 Type <em>new</em> to start another consultation.");}
+  return B("I didn't understand that. Could you please rephrase?");
+}
+function genResult(){
+  let ranked;try{ranked=classify(C.sym);}catch(e){return B("⚠️ Classification error: "+e.message);}
+  const spec=ranked[0].label,conf=(ranked[0].prob*100).toFixed(1);
+  const sp=SP[spec]||{},tests=TESTS[spec]||[];
+  const tier=urgency(C),dn=decNote(C,tier),ut=UTXT[tier]||sp.urgency||"";
+  const now=new Date();
+  const ds=now.toLocaleDateString("en-GB",{day:"2-digit",month:"long",year:"numeric"})+", "+now.toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});
+  C.st="done";
+  return{type:"result",d:{tier,ut,dn,spec,sp,conf,top3:ranked.slice(0,3),tests,p:{name:C.name,age:C.age,sym:C.sym,dur:C.dur,sev:C.sev,qa:C.qa,ds}}};
+}
+function B(h){return{type:"bot",h};}
+
+// ── DOM ───────────────────────────────────────────────────────────────────────
+function rBot(h){const d=document.createElement("div");d.className="msg bot";d.innerHTML=`<div class="bubble">${h}</div>`;return d;}
+function rUser(t){const d=document.createElement("div");d.className="msg user";d.innerHTML=`<div class="bubble">${esc(t)}</div>`;return d;}
+function esc(t){return t.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");}
+function rResult(d){
+  const tc=d.tier.toLowerCase();
+  const ti={EMERGENCY:"🚨 EMERGENCY — Seek immediate care",URGENT:"⚠️ URGENT — See a doctor today",SOON:"📋 SOON — Book within 1–2 weeks",ROUTINE:"✅ ROUTINE — Schedule when convenient"}[d.tier];
+  const ub=d.tier==="EMERGENCY"?"":d.tier==="URGENT"?" urgent":d.tier==="SOON"?" soon":" routine";
+  const th=d.tests.map(t=>`<div class="test-item"><div class="test-name">${t[0]}</div><div class="test-type">${t[1]}</div><div class="test-purpose">${t[2]}</div></div>`).join("");
+  const bh=d.top3.map(t=>`<div class="top3-item"><label><span>${t.label}</span>${(t.prob*100).toFixed(1)}%</label><div class="bar-track"><div class="bar-fill" style="width:${Math.min(t.prob*100,100)}%"></div></div></div>`).join("");
+  const dn2=d.dn?`<div class="decision-note">${d.dn}</div>`:"";
+  const qr=d.p.qa?`<div class="chip"><span>Response:</span>${esc(d.p.qa)}</div>`:"";
+  const el=document.createElement("div");el.className="msg bot";
+  el.innerHTML=`<div class="result-card">
+    <div class="rc-tier-banner tier-${tc}">${ti}</div>
+    <div class="rc-header"><div class="rc-icon">${d.sp.icon||"🏥"}</div><div><div class="rc-specialist">${d.spec}</div><div class="rc-dept">${d.sp.department||""}</div></div><div class="rc-conf-pill">AI ${d.conf}%</div></div>
+    <div class="rc-section"><h4>Patient Details</h4><div class="patient-chips"><div class="chip"><span>Name:</span>${esc(d.p.name)}</div><div class="chip"><span>Age:</span>${esc(d.p.age)||"—"}</div><div class="chip"><span>Severity:</span>${esc(d.p.sev)}/10</div><div class="chip"><span>Duration:</span>${esc(d.p.dur)}</div><div class="chip"><span>Symptoms:</span>${esc(d.p.sym)}</div>${qr}<div class="chip"><span>Date:</span>${d.p.ds}</div></div></div>
+    <div class="rc-section"><h4>⚡ Urgency Notice</h4><div class="urgency-box${ub}">${d.ut}${dn2}</div></div>
+    <div class="rc-section"><h4>About ${d.spec}</h4><p class="desc-text">${d.sp.description||""}</p></div>
+    <div class="rc-section"><h4>Recommended Investigations</h4><div class="test-list">${th}</div></div>
+    <div class="rc-section"><h4>AI Confidence Scores</h4><div class="top3-list">${bh}</div></div>
+    <div class="rc-footer">This is a decision-support tool and does <strong>not</strong> replace a qualified doctor's assessment.<br><button class="new-btn" onclick="startNew()">Start New Consultation</button></div>
+  </div>`;return el;
+}
+function typing(){const d=document.createElement("div");d.className="msg bot";d.id="ty";d.innerHTML=`<div class="bubble typing"><span></span><span></span><span></span></div>`;chat().appendChild(d);scroll();}
+function rmTyping(){const t=document.getElementById("ty");if(t)t.remove();}
+function chat(){return document.getElementById("chat-area");}
+function scroll(){setTimeout(()=>chat().scrollTop=chat().scrollHeight,50);}
+
+function sendMessage(){
+  const inp=document.getElementById("user-input");
+  const txt=inp.value.trim();
+  if(!txt||!MODEL)return;
+  inp.value="";inp.style.height="40px";
+  document.getElementById("send-btn").disabled=true;
+  chat().appendChild(rUser(txt));scroll();typing();
+  setTimeout(()=>{
+    rmTyping();
+    const r=handle(txt);
+    if(r.type==="bot"){chat().appendChild(rBot(r.h));}
+    else if(r.type==="result"){chat().appendChild(rBot("Analysing your symptoms…"));setTimeout(()=>{chat().appendChild(rResult(r.d));scroll();},400);}
+    scroll();
+    document.getElementById("send-btn").disabled=false;
+    document.getElementById("user-input").focus();
+  },700);
+}
+function handleKey(e){if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendMessage();}}
+function autoResize(el){el.style.height="40px";el.style.height=Math.min(el.scrollHeight,100)+"px";}
+function startNew(){C=nc();chat().innerHTML="";setTimeout(()=>{const r=handle("");chat().appendChild(rBot(r.h));scroll();},100);}
+
+// ── Install banner (iOS Safari detection) ────────────────────────────────────
+function showInstallBanner(){
+  const isIos=/iphone|ipad|ipod/i.test(navigator.userAgent);
+  const isInApp=window.navigator.standalone===true;
+  const dismissed=localStorage.getItem("vira_install_dismissed");
+  if(isIos&&!isInApp&&!dismissed){
+    document.getElementById("install-banner").style.display="flex";
+  }
+}
+function dismissBanner(){
+  document.getElementById("install-banner").style.display="none";
+  localStorage.setItem("vira_install_dismissed","1");
+}
+
+// ── Service Worker ────────────────────────────────────────────────────────────
+if("serviceWorker" in navigator){
+  window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
+}
+
+// ── Boot ─────────────────────────────────────────────────────────────────────
+window.addEventListener("DOMContentLoaded",async()=>{
+  try{
+    await loadModel();
+    document.getElementById("loading-screen").style.display="none";
+    document.getElementById("app").style.display="flex";
+    const r=handle("");chat().appendChild(rBot(r.h));scroll();
+    setTimeout(showInstallBanner,3000);
+  }catch(e){
+    document.getElementById("load-status").textContent="Error: "+e;
+  }
+});
+</script>
+</body>
+</html>

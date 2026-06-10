@@ -1,0 +1,15 @@
+{
+  "name": "VIRA Virtual Health Assistant",
+  "short_name": "VIRA Health",
+  "description": "AI-powered specialist referral system by Bridget R. Katuruza",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0D1117",
+  "theme_color": "#6C63FF",
+  "icons": [
+    { "src": "icon-96.png",  "sizes": "96x96",   "type": "image/png" },
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
